@@ -1,0 +1,24 @@
+
+# Python environment
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Environment variables and secrets
+.env
+.streamlit/secrets.toml
+
+# Jupyter
+.ipynb_checkpoints/
+
+# IDE
+.vscode/
+
+# Original dataset - do not upload
+data/
+
+
+# Temporary files
+*.log
+.DS_Store
