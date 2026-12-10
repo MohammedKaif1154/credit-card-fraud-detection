@@ -210,6 +210,20 @@ Place `creditcard.csv` inside the `data/` directory.
 streamlit run app.py
 ```
 
+## Power BI Dashboard Preview
+
+### 1. Transaction Analytics Dashboard
+
+![Transaction Analytics](reports/dashboard_transaction_analytics.png)
+
+### 2. Model Performance Dashboard
+
+![Model Performance](reports/dashboard_model_performance.png)
+
+### 3. System Architecture
+
+![System Architecture](reports/dashboard_system_architecture.png)
+
 **Note:** The trained model file is excluded from the repository. The application requires the compatible saved model at `models/fraud_detection_model.joblib`. You must generate or obtain that model before launching the application.
 
 ## Limitations
