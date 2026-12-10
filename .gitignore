@@ -1,24 +1,41 @@
 
-# Python environment
-.venv/
-venv/
+# Python
 __pycache__/
 *.py[cod]
+*.pyo
 
-# Environment variables and secrets
-.env
-.streamlit/secrets.toml
+# Virtual environment
+.venv/
+venv/
 
 # Jupyter
 .ipynb_checkpoints/
 
+# Data files
+data/creditcard.csv
+
+# Model files
+models/*.joblib
+models/*.pkl
+
+# Environment and secrets
+.env
+.env.*
+
+
+
+# Streamlit
+.streamlit/secrets.toml
+
 # IDE
 .vscode/
+.idea/
 
-# Original dataset - do not upload
-data/
-
-
-# Temporary files
-*.log
+# Operating system
 .DS_Store
+Thumbs.db
+
+# Temporary Microsoft Office files
+~$*
+~WRL*.tmp
+*.tmp

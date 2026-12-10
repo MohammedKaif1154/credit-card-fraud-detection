@@ -4,6 +4,8 @@ from pathlib import Path
 import joblib
 import pandas as pd
 import streamlit as st
+import shap
+import matplotlib.pyplot as plt
 
 
 
@@ -16,15 +18,11 @@ MODEL_PATH = (
 )
 
 
-
-
 st.set_page_config(
     page_title="Credit Card Fraud Detection",
     page_icon="💳",
     layout="wide"
 )
-
-
 
 
 @st.cache_resource
@@ -51,7 +49,18 @@ except Exception as error:
     st.error(f"Unable to load model: {error}")
     st.stop()
 
+@st.cache_resource
+def load_explainer(_model):
 
+    return shap.TreeExplainer(_model)
+
+
+try:
+    explainer = load_explainer(model)
+
+except Exception as error:
+    st.error(f"Unable to initialize SHAP explainer: {error}")
+    st.stop()
 
 
 st.title("💳 Credit Card Fraud Detection System")
@@ -62,46 +71,49 @@ st.markdown(
 
     Detect potentially fraudulent credit card transactions
     using a trained XGBoost classification model.
+
+    Understand individual predictions using SHAP explainability.
     """
 )
 
 st.divider()
 
-
-
-
 col1, col2, col3 = st.columns(3)
 
 col1.metric("Algorithm", "XGBoost")
 
-col2.metric("Classification Threshold", f"{threshold:.2f}")
+col2.metric(
+    "Classification Threshold",
+    f"{threshold:.2f}"
+)
 
 col3.metric("Input Features", len(feature_names))
 
 st.divider()
 
 
-
 def make_predictions(input_data):
 
-    # Ensure feature order matches training
+    # Maintain original training feature order
     input_data = input_data[feature_names]
 
-    # Get fraud probabilities
+    # Calculate fraud probabilities
     probabilities = model.predict_proba(input_data)[:, 1]
 
-    # Apply selected threshold
-    predictions = (probabilities >= threshold).astype(int)
+    # Apply saved threshold
+    predictions = (
+        probabilities >= threshold
+    ).astype(int)
 
     return predictions, probabilities
 
 
-
-
 manual_tab, csv_tab = st.tabs(
-    ["📝 Manual Prediction", "📁 CSV File Prediction"]
+    [
+        "✍️ Manual Prediction",
+        "📄 CSV File Prediction"
+    ]
 )
-
 
 
 with manual_tab:
@@ -128,6 +140,7 @@ with manual_tab:
         with col1:
 
             if "Time" in feature_names:
+
                 input_values["Time"] = st.number_input(
                     "Transaction Time",
                     value=0.0,
@@ -135,6 +148,7 @@ with manual_tab:
                 )
 
             if "Amount" in feature_names:
+
                 input_values["Amount"] = st.number_input(
                     "Transaction Amount",
                     min_value=0.0,
@@ -174,45 +188,93 @@ with manual_tab:
             columns=feature_names
         )
 
-        predictions, probabilities = make_predictions(input_df)
+        try:
 
-        fraud_probability = float(probabilities[0])
-        prediction = int(predictions[0])
+            predictions, probabilities = make_predictions(
+                input_df
+            )
 
-        st.divider()
+            fraud_probability = float(probabilities[0])
+            prediction = int(predictions[0])
 
-        st.subheader("Prediction Result")
+            st.divider()
 
-        col1, col2 = st.columns(2)
+            st.subheader("Prediction Result")
 
-        col1.metric(
-            "Fraud Probability",
-            f"{fraud_probability * 100:.2f}%"
-        )
+            col1, col2 = st.columns(2)
 
-        col2.metric(
-            "Classification Threshold",
-            f"{threshold:.2f}"
-        )
+            col1.metric(
+                "Fraud Probability",
+                f"{fraud_probability * 100:.2f}%"
+            )
 
-        st.progress(fraud_probability)
+            col2.metric(
+                "Classification Threshold",
+                f"{threshold * 100:.0f}%"
+            )
 
-        if prediction == 1:
+            st.progress(fraud_probability)
+
+            if prediction == 1:
+
+                st.error(
+                    "⚠️ Potential Fraudulent Transaction Detected"
+                )
+
+            else:
+
+                st.success(
+                    "✅ Transaction Classified as Legitimate"
+                )
+
+            st.caption(
+                "This is a model prediction, not a definitive "
+                "confirmation of fraud."
+            )
+
+            st.divider()
+
+            st.subheader(
+                "🔍 SHAP Prediction Explanation"
+            )
+
+            st.write(
+                "Understand which features influenced "
+                "the model's prediction."
+            )
+
+            with st.spinner(
+                "Generating SHAP explanation..."
+            ):
+
+                shap_explanation = explainer(input_df)
+
+            shap.plots.waterfall(
+                shap_explanation[0],
+                max_display=12,
+                show=False
+            )
+
+            fig = plt.gcf()
+
+            st.pyplot(
+                fig,
+                clear_figure=True
+            )
+
+            plt.close(fig)
+
+            st.caption(
+                "Red features push the model output toward fraud. "
+                "Blue features push it away from fraud. "
+                "These are model contributions, not proof of fraud."
+            )
+
+        except Exception as error:
 
             st.error(
-                "⚠️ Potential Fraudulent Transaction Detected"
+                f"Prediction or SHAP explanation failed: {error}"
             )
-
-        else:
-
-            st.success(
-                "✅ Transaction Classified as Legitimate"
-            )
-
-        st.caption(
-            "This is a model prediction, not a definitive "
-            "confirmation of fraud."
-        )
 
 
 with csv_tab:
@@ -220,14 +282,13 @@ with csv_tab:
     st.subheader("Upload Transaction CSV")
 
     st.info(
-         """
-         Upload a CSV containing the 30 model input features:
-         Time, V1–V28 and Amount.
+        """
+        Upload a CSV containing the 30 model input features:
+        Time, V1–V28 and Amount.
 
-         The Class column is optional and will not be used
-         for prediction.
-         """
-       
+        The Class column is optional and will not be used
+        for prediction.
+        """
     )
 
     uploaded_file = st.file_uploader(
@@ -270,10 +331,10 @@ with csv_tab:
 
             else:
 
-                # Select features in the exact training order
+                # Maintain feature order
                 prediction_df = prediction_df[feature_names]
 
-                # Check for missing and non-numeric values
+                # Convert values to numeric
                 prediction_df = prediction_df.apply(
                     pd.to_numeric,
                     errors="coerce"
@@ -288,12 +349,15 @@ with csv_tab:
 
                 elif prediction_df.empty:
 
-                    st.error("The uploaded CSV contains no transactions.")
+                    st.error(
+                        "The uploaded CSV contains no transactions."
+                    )
 
                 else:
 
                     st.success(
-                        f"{len(prediction_df)} transactions loaded successfully."
+                        f"{len(prediction_df)} transactions "
+                        "loaded successfully."
                     )
 
                     if st.button(
@@ -352,13 +416,13 @@ with csv_tab:
                             use_container_width=True
                         )
 
-                        # Download prediction results
+                        # Download results
                         csv_output = results_df.to_csv(
                             index=False
                         ).encode("utf-8")
 
                         st.download_button(
-                            label="Download Prediction Results",
+                            label="📥 Download Prediction Results",
                             data=csv_output,
                             file_name="fraud_predictions.csv",
                             mime="text/csv",
@@ -367,8 +431,9 @@ with csv_tab:
 
         except Exception as error:
 
-            st.error(f"Error processing CSV: {error}")
-
+            st.error(
+                f"Error processing CSV: {error}"
+            )
 
 st.divider()
 
@@ -376,7 +441,7 @@ st.markdown(
     """
     <div style="text-align:center;">
         <p><b>Credit Card Fraud Detection System</b></p>
-        <p>Powered by Python, Scikit-learn, XGBoost and Streamlit</p>
+        <p>Powered by Python, XGBoost, SHAP and Streamlit</p>
         <p>Machine Learning Project</p>
     </div>
     """,
