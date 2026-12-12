@@ -15,7 +15,7 @@ venv/
 data/creditcard.csv
 
 # Model files
-models/*.joblib
+
 models/*.pkl
 
 # Environment and secrets
