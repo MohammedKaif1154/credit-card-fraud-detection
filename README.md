@@ -149,10 +149,11 @@ The Streamlit application supports:
 5. SHAP explanation for manual predictions.
 
 Run the application using:
+## 🚀 Live Demo
 
-```bash
-streamlit run app.py
-```
+Try the deployed application here:
+
+👉 [Credit Card Fraud Detection – Live App](https://kaif-fraud-detection.streamlit.app/)
 
 The application loads the saved XGBoost model and uses its configured prediction threshold.
 
